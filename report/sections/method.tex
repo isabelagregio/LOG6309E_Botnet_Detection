@@ -1,0 +1,80 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Random Forest Baseline}
+
+The baseline pipeline uses median imputation for missing numeric features. Categorical values are normalized to lowercase strings, with a missing category for unavailable or empty values. The categorical pipeline uses most-frequent imputation for any remaining missing values and one-hot encoding, with unknown categories ignored by the encoder. Imputation and encoding are fit on training data. The RF has 100 trees, a maximum depth of 15, and a minimum leaf size of two. The training seed is 42. The classifier and its preprocessing are reused across both test captures. The baseline uses a fixed threshold of 0.5.
+
+\subsection{Class Score, Confidence, and Uncertainty}
+\label{sec:confidence}
+
+Let $x_i$ denote the features of flow $i$ and let $p_i$ be the RF score for Botnet, obtained from the class-1 column of \texttt{predict\_proba}. In this implementation each tree estimates the class proportion in the leaf reached by $x_i$, and the forest averages those estimates \cite{forestapi}. The score for Normal is $1-p_i$. The baseline decides
+\begin{equation}
+    \hat y_i^{\mathrm{RF}}=\mathbf{1}\{p_i\geq 0.5\}.
+    \label{eq:rfdecision}
+\end{equation}
+We distinguish the predicted-class score $c_i$ and the uncertainty used for selection $u_i$ with
+\begin{align}
+    c_i &= \max\{p_i,1-p_i\}, \label{eq:conf}\\
+    u_i &= 1-2\lvert p_i-0.5\rvert
+         =2\min\{p_i,1-p_i\} =2(1-c_i). \label{eq:unc}
+\end{align}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/uncertainty.pdf}
+\caption{Uncertainty peaks at equal class scores. A Botnet score of zero corresponds to an extreme preference for Normal and an uncertainty of zero.}
+\label{fig:uncertainty}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Interpretation of the Botnet score $p$, predicted-class confidence $c$, and review uncertainty $u$. At the tie the hard classifier assigns Botnet by convention.}
+\label{tab:confidence}
+\footnotesize
+\begin{tabular}{@{}rrlrr@{}}
+\toprule
+Botnet $p$ & Normal $1-p$ & RF label & $c$ & $u$ \\
+\midrule
+0.0 & 1.0 & Normal & 1.0 & 0.0 \\
+0.1 & 0.9 & Normal & 0.9 & 0.2 \\
+0.5 & 0.5 & Botnet (tie) & 0.5 & 1.0 \\
+0.9 & 0.1 & Botnet & 0.9 & 0.2 \\
+1.0 & 0.0 & Botnet & 1.0 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:uncertainty} and Table~\ref{tab:confidence} illustrate the distinction. A Botnet score of zero gives the maximum Normal score and the minimum uncertainty. Equal Normal and Botnet scores correspond to maximum ambiguity. The 0.5 tie convention in~\eqref{eq:rfdecision} determines the hard label while leaving that flow first in the uncertainty ranking. For example, scores of $p=0.1$ and $p=0.9$ lead to opposite hard labels and give the same uncertainty of 0.2. Ranking by decreasing $u$ is equivalent to ranking by increasing distance from 0.5.
+
+The values of $p$ and $c$ are raw Random Forest outputs. The study uses $c$ as a model score assigned to its chosen class. An empirical probability of correctness on new traffic would require a calibration assessment on suitable labeled data. Distance from the classification boundary is a proxy for decision ambiguity. In terms of the review score $u$, low uncertainty can accompany either a correct prediction or a confident error. Both extreme Botnet scores receive low review priority.
+
+\subsection{Budgeted Selection}
+
+For each capture, uncertainty selection orders all included flows by decreasing $u_i$ and uses the flow identifier to break ties in ascending order. Random selection orders the same flows by a seeded permutation (seed 42), which gives a uniform sample without replacement at each $K$. Both policies take the first $K\in\{50,100,200\}$ flows from one fixed order, making budgets nested within a capture and policy. The comparison controls the number of reviewed flows. Token counts can differ because the serialized feature values have different lengths.
+
+The budgets give three review sizes in a doubling sequence. For scenario~11 they correspond to 2.18\%, 4.36\%, and 8.73\% of the test population. For scenario~12 they correspond to 0.56\%, 1.13\%, and 2.25\%. These are matched absolute workloads within each capture and different coverage fractions across captures. The policies operate without access to the ground truth. We join the chosen flows with the labels after selection so that we can measure which errors were available for correction.
+
+\subsection{Zero-Shot Gemma Review}
+
+The reviewer is the hosted, instruction-tuned Gemma~4~31B model, identified by \texttt{gemma-4-31b-it} \cite{gemma2026}. Each request consists of a fixed instruction and one JSON object containing the nine flow features. A missing numeric value is represented by JSON \texttt{null}. The instruction identifies the task as binary classification of one network flow for a botnet detection study. It asks the model to use only the features and return the single word \texttt{Normal} or \texttt{Botnet}. Flow identifiers, capture IDs, RF scores and labels, and ground-truth labels remain outside the model request. The prompt includes zero demonstrations, and we did not fine-tune Gemma. The exposure of its pretrained weights to this public dataset is unknown.
+
+We used temperature 0, a maximum of 32 output tokens, and the API's minimal thinking setting. The same prompt and settings were used for the two policies and all budgets. Identical request payloads under the same model configuration can reuse a stored response. Calls affected by transient failures were resumed or retried, and the final scored artifact includes a completed response for each selected flow. After parsing, a valid binary answer replaces the RF label for that flow. Unselected flows retain their RF label. If a completed reply is invalid, the evaluator retains the RF decision. All replies used in the final evaluation were valid.
+
+\subsection{Outcome and Token Metrics}
+
+For a capture with $N$ flows, let $F$ be the number of baseline false negatives and $F_K$ the number selected. The primary RQ1 measures are $F_K$ and its coverage fraction $F_K/F$. The enrichment ratio
+\begin{equation}
+    E_K=\frac{F_K/K}{F/N}
+    \label{eq:enrich}
+\end{equation}
+relates the selected prevalence of baseline misses to their prevalence in the full capture. In addition to the one observed random queue, we compute an exact count reference for uniform random selection. If $X$ is the number of misses in a size-$K$ random queue from a fixed pool of $N$ flows containing $F$ misses, $X$ follows a hypergeometric distribution with mean $KF/N$. Its central quantiles describe random queue variation conditional on the existing test capture. They do not quantify uncertainty about future captures or the effect of Gemma.
+
+For RQ2, every variant is scored over all $N$ flows. With Botnet as the positive class, precision is $TP/(TP+FP)$, recall is $TP/(TP+FN)$, the false-positive rate (FPR) is $FP/(FP+TN)$, and F1 is the harmonic mean of precision and recall. We report baseline ROC AUC from the RF's continuous Botnet score. The review system produces hard overrides, so the combined rows are evaluated with hard-label metrics.
+
+Let $C$ count baseline errors that become correct after review and $I$ count correct baseline decisions that become errors. For any capture, policy, and budget, the total error reduction equals $C-I$. We record each transition by class because correcting a false alarm and recovering a missed botnet have different operational consequences. We also report the signed efficiency
+\begin{equation}
+   \eta=1000\,\frac{C-I}{T_{\mathrm{in}}+T_{\mathrm{out}}},
+   \label{eq:efficiency}
+\end{equation}
+in net errors removed per 1,000 tokens. A negative value represents net harm. Input tokens include the repeated instruction and flow features. Output-side tokens are counted as provider-reported total tokens minus prompt tokens, which includes any reported reasoning token overhead. Each strategy and budget is charged the stored usage of every selected flow, including flows whose replies were reused. This permits a comparison of the logical workload of deploying each policy independently. Nested and overlapping configurations share replies, so their token totals cannot be added to obtain experiment usage. The baseline uses zero LLM tokens and has no value for $\eta$.

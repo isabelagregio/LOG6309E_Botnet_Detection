@@ -1,0 +1,16 @@
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Botnet Detection and Generalization}
+
+Garc\'ia \emph{et al.} developed CTU-13 to compare botnet detection methods on labeled network traffic from multiple capture scenarios \cite{garcia2014}. That work provides both the dataset and the motivation to examine outcomes across captures. Sommer and Paxson discuss the differences between benchmark classification and operational intrusion detection, where labeling, traffic diversity, and the cost of mistakes complicate evaluation \cite{sommer2010}. D'hooge \emph{et al.} examine supervised intrusion detector generalization across datasets and show that training and testing in different conditions can materially alter results \cite{dhooge2020}. We study a narrower setting within one dataset. Holding out full captures keeps flows from each test capture together and lets us examine how the same detector behaves across two contexts. Our comparison measures changes due to this specific review procedure on each capture.
+
+\subsection{Uncertainty, Selection, and Deferral}
+
+Breiman's Random Forest aggregates predictions from an ensemble of trees \cite{breiman2001}. Its class scores support ranking as well as hard classification. Selective classification studies how confidence-based abstention trades coverage for error risk \cite{geifman2017}. Here, every flow retains a final binary decision, including flows the RF would have been uncertain about. Selected flows are passed to a second classifier, placing the study closer to deferral systems. Mozannar and Sontag train a rule to defer predictions to an expert based on examples of that expert's decisions \cite{mozannar2020}. Our experiment tests a fixed RF-based rule that can be applied before observing any answers from the reviewer. This choice makes the difference between a model's uncertainty and a reviewer's corrective ability measurable.
+
+Calibration gives predicted scores an empirical frequency interpretation \cite{guo2017}. For example, a calibrated Botnet score of 0.8 would correspond to about 80\% Botnet labels among comparable flows receiving that score. Ovadia \emph{et al.} show that predictive uncertainty and calibration can deteriorate under dataset shift in their deep classification benchmarks \cite{ovadia2019}. Their findings motivate checking where errors fall under a new capture. In our study the RF scores remain uncalibrated. We use distance from the decision threshold as an ordering and directly measure the errors it reaches.
+
+\subsection{LLMs for Intrusion Detection}
+
+Pizarro \emph{et al.} study explanation-augmented prompting for LLM-based intrusion detection in X-Flow \cite{pizarro2025}. Their work motivates investigating LLMs as classifiers of flow representations and treating the information supplied in a prompt as an experimental choice. Here Gemma sees a concise description of one flow and receives no explanations, examples, or baseline output. This establishes what a simple zero-shot second pass contributes under small, controlled budgets. The study connects flow-level intrusion detection with selective deferral by measuring the selection and replacement steps independently and evaluating the token use of the resulting combined system.

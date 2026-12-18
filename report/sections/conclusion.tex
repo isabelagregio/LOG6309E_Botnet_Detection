@@ -1,0 +1,6 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We evaluated uncertainty as a way to allocate a fixed number of zero-shot Gemma reviews for a Random Forest botnet detector. Across both held-out CTU-13 captures, reviewing flows with near-equal RF class scores reached more baseline misses than a matched random selection. The benefit was limited by the fixed review budgets and the location of the errors in score space. At the largest budget the uncertainty queue reached 63 of the 1,332 misses in scenario~12.
+
+Automatic label replacement with Gemma provided inconsistent gains. In scenario~11, uncertainty review removed seven net errors at both 50 and 200 reviews, with the smaller budget requiring about one quarter of the tokens. In scenario~12 it introduced more errors than it corrected at all budgets. The largest uncertainty queue lowered the false-positive rate while increasing missed botnet traffic. The experiment shows the value of evaluating which errors a review policy can reach, whether the reviewer actually repairs them, and what new errors appear when the reviewed labels replace baseline decisions.

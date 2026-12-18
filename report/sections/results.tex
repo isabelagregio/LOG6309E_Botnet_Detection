@@ -1,0 +1,150 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Random Forest Performance Before Review}
+
+The RF's performance differed substantially across the test captures (Table~\ref{tab:baseline}). It correctly identified 762 of 786 labeled botnet flows in scenario~11 and 668 of 2,000 in scenario~12. The 0.5 threshold gave a recall of 96.95\% in the first capture and 33.40\% in the second. The majority of baseline errors were false negatives in both captures, but the size of this error pool differed. The RF missed 24 botnet flows in scenario~11 and 1,332 in scenario~12. The FPR increased from 0.27\% to 2.31\%.
+
+\begin{table}[t]
+\centering
+\caption{Random Forest baseline on each complete labeled test capture. Botnet is the positive class.}
+\label{tab:baseline}
+\footnotesize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Metric & Scenario 11 & Scenario 12 \\
+\midrule
+Labeled flows & 2,292 & 8,885 \\
+True positives & 762 & 668 \\
+True negatives & 1,502 & 6,726 \\
+False positives & 4 & 159 \\
+False negatives & 24 & 1,332 \\
+Precision (\%) & 99.48 & 80.77 \\
+Recall (\%) & 96.95 & 33.40 \\
+F1 (\%) & 98.20 & 47.26 \\
+False-positive rate (\%) & 0.27 & 2.31 \\
+ROC AUC & 0.987 & 0.920 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Scenario~12's ROC AUC of 0.920 indicates substantial ranking ability even though its recall at the fixed threshold is low. AUC summarizes rankings across thresholds, while the confusion matrix measures the behavior at the threshold actually used to deploy this baseline. This makes the original threshold relevant to both the miss count and the region the uncertainty policy searches. The experiment holds the threshold fixed so that changes after review can be attributed to the selected replacements within each capture.
+
+\subsection{RQ1: Which Queues Reach Missed Botnets?}
+\label{sec:rq1}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/coverage.pdf}
+\caption{Baseline false negatives selected by uncertainty and random selection at the same three review budgets. The bars count missed botnet flows reached before any Gemma inference. Both panels use the same scale.}
+\label{fig:coverage}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{False-negative selection at each budget. U is uncertainty and R is the observed random sample. The final column gives the exact central 95\% random count interval conditional on each capture.}
+\label{tab:coverage}
+\footnotesize
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Scenario & $K$ & U & R & Random mean & Interval \\
+\midrule
+11 & 50  & 9 & 1 & 0.52 & [0,\,2] \\
+11 & 100 & 9 & 3 & 1.05 & [0,\,3] \\
+11 & 200 & 9 & 4 & 2.09 & [0,\,5] \\
+\midrule
+12 & 50  & 15 & 5  & 7.50 & [3,\,13] \\
+12 & 100 & 28 & 10 & 14.99 & [8,\,22] \\
+12 & 200 & 63 & 26 & 29.98 & [21,\,40] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Uncertainty selection reached more baseline false negatives than the matched random queue in all six comparisons (Fig.~\ref{fig:coverage}). In scenario~11, the first 50 uncertainty-selected flows contained nine of 24 misses (37.50\%). The next 150 selections added zero misses, although the last tranche did reach one false positive. The random queue reached one, three, and four misses as the review budget grew. Scenario~11 therefore exhibits a concentration of recoverable misses near the decision boundary and a plateau in the number selected at the tested budgets.
+
+In scenario~12, the uncertainty queue reached 15, 28, and 63 misses, compared with 5, 10, and 26 for random selection. At $K=200$, the uncertainty queue contained 31.50\% false negatives (63 of 200), compared with 14.99\% in the entire capture (1,332 of 8,885). The enrichment was approximately $2.10$ by~\eqref{eq:enrich}. The same queue reached 4.73\% of the baseline's false-negative population, leaving 1,269 missed botnet flows outside this review budget. For comparison, at $K=200$ in scenario~11 the queue reached 37.50\% of all misses. The scenario~12 queue found more missed flows in absolute terms, and reached a much smaller fraction of the misses that existed.
+
+The observed random counts are inside all six conditional random reference intervals in Table~\ref{tab:coverage}. The uncertainty counts exceed the upper endpoint of each interval. This supplementary comparison uses the known finite population of errors to assess the count criterion without a second API run. The budget observations are nested and the captures are distinct test contexts. The intervals therefore describe the variability of random selection for a given capture and budget, and provide no estimate of cross-capture generalization.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/miss_scores.pdf}
+\caption{Distribution of Botnet scores among RF false negatives. Heights show the share of all baseline misses in the corresponding capture. Labels give the absolute number of misses in each bin. All false negatives have $p<0.5$ by definition.}
+\label{fig:miss-scores}
+\end{figure*}
+
+\subsubsection{How far were missed flows from the boundary?}
+
+Figure~\ref{fig:miss-scores} bins the Botnet scores of all RF false negatives in each capture. In scenario~12, 799 of 1,332 missed botnet flows (59.98\%) had scores below 0.3, yielding $u<0.6$. The median score among the misses was 0.246. In scenario~11, 14 of 24 missed botnet flows (58.33\%) also scored below 0.3, with a median of 0.254. Variation in coverage therefore depends on the number of misses competing with all the other near-threshold flows as well as their score distribution within the missed class.
+
+The last admitted uncertainty score at $K=200$ was 0.836 in scenario~11 and 0.952 in scenario~12. By~\eqref{eq:unc}, the latter corresponds to a distance of roughly 0.024 from the threshold. The larger capture had enough flows crowded close to 0.5 that this budget examined only a narrow score range. A missed Botnet with $p=0.25$, for instance, has $u=0.5$ and could not enter either uncertainty queue at $K=200$. These counts explain how the policy can preferentially reach misses while leaving the majority outside the queue.
+
+\noindent\textbf{Answer to RQ1.} Yes for the two test captures and the three evaluated budgets. Uncertainty selection enriched the queues for baseline misses relative to random. Its coverage of all misses reached 37.50\% in scenario~11 and at most 4.73\% in scenario~12.
+
+\subsection{RQ2: Does Gemma Improve Detection?}
+\label{sec:rq2}
+
+\begin{table*}[t]
+\centering
+\caption{Full-capture detection results and logical token use for all matched comparisons. Percentages are measured against each complete labeled test capture. C and I count corrected and introduced errors. Net is C minus I. Efficiency is net errors removed per 1,000 tokens.}
+\label{tab:full-results}
+\footnotesize
+\setlength{\tabcolsep}{5.0pt}
+\begin{tabular}{@{}llrrrrrrrrrr@{}}
+\toprule
+Scenario & Policy & $K$ & Precision (\%) & Recall (\%) & F1 (\%) & FPR (\%) & C & I & Net & Tokens & Efficiency \\
+\midrule
+11 & RF only      &   0 & 99.48 & 96.95 & 98.20 & 0.27 & 0 & 0 & 0 & 0 & \textemdash \\
+   & Uncertainty  &  50 & 99.35 & 97.96 & 98.65 & 0.33 & 9 & 2 & $+7$ & 7,578 & $+0.92$ \\
+   & Random       &  50 & 99.09 & 97.07 & 98.07 & 0.46 & 1 & 3 & $-2$ & 7,657 & $-0.26$ \\
+   & Uncertainty  & 100 & 99.35 & 97.84 & 98.59 & 0.33 & 9 & 3 & $+6$ & 15,020 & $+0.40$ \\
+   & Random       & 100 & 98.84 & 97.20 & 98.01 & 0.60 & 2 & 5 & $-3$ & 15,297 & $-0.20$ \\
+   & Uncertainty  & 200 & 99.48 & 97.84 & 98.65 & 0.27 & 10 & 3 & $+7$ & 30,045 & $+0.23$ \\
+   & Random       & 200 & 98.45 & 97.20 & 97.82 & 0.80 & 2 & 8 & $-6$ & 30,503 & $-0.20$ \\
+\midrule
+12 & RF only      &   0 & 80.77 & 33.40 & 47.26 & 2.31 & 0 & 0 & 0 & 0 & \textemdash \\
+   & Uncertainty  &  50 & 80.70 & 32.20 & 46.03 & 2.24 & 9 & 28 & $-19$ & 7,712 & $-2.46$ \\
+   & Random       &  50 & 80.07 & 33.15 & 46.89 & 2.40 & 0 & 11 & $-11$ & 7,749 & $-1.42$ \\
+   & Uncertainty  & 100 & 81.37 & 31.45 & 45.37 & 2.09 & 21 & 45 & $-24$ & 15,389 & $-1.56$ \\
+   & Random       & 100 & 79.73 & 32.85 & 46.53 & 2.43 & 2 & 21 & $-19$ & 15,467 & $-1.23$ \\
+   & Uncertainty  & 200 & 82.47 & 30.10 & 44.10 & 1.86 & 40 & 75 & $-35$ & 30,646 & $-1.14$ \\
+   & Random       & 200 & 78.95 & 32.25 & 45.79 & 2.50 & 5 & 41 & $-36$ & 30,943 & $-1.16$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/policy_results.pdf}
+\caption{F1 changes and token efficiency for the two review policies. F1 change is measured from the RF baseline in percentage points (pp). The lower panels show $C-I$ per 1,000 tokens, with positive values indicating net error reduction. Corresponding panels use common scales.}
+\label{fig:policy-results}
+\end{figure*}
+
+\subsubsection{Improvement was limited to one capture}
+
+In scenario~11, uncertainty-based review improved F1 at every tested budget and removed six or seven net errors (Table~\ref{tab:full-results}). At $K=50$, Gemma recovered nine misses and introduced one new false negative and one false alarm. The system gained 1.02 percentage points of recall and increased FPR by about 0.07 percentage points. At $K=200$, it recovered the same nine misses and corrected one baseline false alarm, while introducing two false negatives and one false alarm. The larger budget gave the same total net correction of seven, with the FPR restored to the baseline value and a slightly smaller recall gain. Random review reduced F1 at every budget, even though it recovered some individual misses.
+
+In scenario~12, both policies reduced recall and F1 at all three budgets. Under uncertainty selection at $K=200$, the 40 corrections were nine recovered botnet flows and 31 corrected false alarms. The 75 new errors were all false negatives. Thus Gemma changed the false-negative total from 1,332 to $1{,}332-9+75=1{,}398$. The 31 corrected false alarms reduced FPR from 2.31\% to 1.86\%, and precision rose from 80.77\% to 82.47\%. Simultaneously, botnet recall declined by 3.30 percentage points and F1 fell by 3.16 percentage points. A single positive metric would miss this reversal.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/transitions.pdf}
+\caption{Class-specific error transitions at $K=200$. Upward bars count errors corrected and downward bars with hatching count errors introduced. The direction of each bar indicates its contribution to the total net error reduction.}
+\label{fig:transitions}
+\end{figure*}
+
+\subsubsection{Why more selected misses did not produce better recall}
+
+A review queue gives Gemma opportunities to change labels. It also exposes correct RF predictions to replacement. At $K=200$ in scenario~11, the uncertainty queue contained 10 baseline errors and 190 correct decisions. Gemma fixed all 10 available errors and changed three previously correct labels. In scenario~12 the corresponding queue contained 94 baseline errors (63 misses and 31 false alarms) and 106 correct decisions. Gemma fixed 40 of the 94 errors and incorrectly changed 75 of the 106 previously correct decisions. In particular, it corrected only nine of the 63 selected misses (14.29\%). Its ability to remove false alarms was much stronger on this queue, where it fixed all 31. Figure~\ref{fig:transitions} shows the resulting imbalance between recovered and discarded Botnet decisions.
+
+At the largest budget in scenario~12, uncertainty review removed one more net error than random review in the signed accounting ($-35$ versus $-36$), yet had lower recall and F1. Random review introduced 23 false negatives and 18 false positives at that budget, whereas uncertainty review introduced 75 false negatives and zero false positives. The difference illustrates why a comparison of $C-I$ should accompany separate detection and false-alarm metrics. Equal weighting of corrected false alarms and recovered botnets can obscure changes in missed threat coverage.
+
+\subsubsection{How many tokens did the gains require?}
+
+At $K=50$ in scenario~11, uncertainty selection removed seven net errors using 7,578 tokens. From~\eqref{eq:efficiency}, this is $7(1000)/7{,}578=0.92$ net errors removed per 1,000 tokens. At $K=200$, it removed seven net errors using 30,045 tokens, nearly four times the logical workload. At this capture's tested budgets, the smaller queue yielded a higher net return per token. No random budget had a positive return in either capture (Fig.~\ref{fig:policy-results}).
+
+All efficiencies were negative in scenario~12. Under uncertainty review, efficiency moved from $-2.46$ to $-1.14$ as the budget increased from 50 to 200. The total net loss nonetheless grew from 19 to 35 errors. This is possible because the denominator increased faster than the magnitude of the net loss. Within each capture and budget, token use for the two policies was close, with uncertainty using fewer tokens in every matched pair. The largest absolute gap was 458 tokens at $K=200$ in scenario~11. Comparing both the signed numerator and the token rate preserves the distinction between resource use and classification quality.
+
+Across both test captures, the experiment evaluated 779 distinct selected flows. There were 753 distinct completed request payloads after reuse, associated with 114,199 input tokens and 890 output-side tokens in the deduplicated evaluation accounting. These totals describe the recorded inference usage for the distinct final payloads. The audit of the original execution also records repeated completed requests and transient failures. Consequently, logical per-policy token counts, deduplicated payload totals, and the full execution workload answer different questions.
+
+\noindent\textbf{Answer to RQ2.} Zero-shot Gemma did not consistently improve detection. Uncertainty review yielded positive net corrections and improved F1 in scenario~11 at all three tested budgets. In scenario~12 every strategy and budget reduced F1 and recall, with negative net corrections per token. These results are insufficient to justify automatic replacement on new captures.

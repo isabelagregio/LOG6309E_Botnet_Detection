@@ -1,0 +1,50 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Selection and Review Create Different Bottlenecks}
+
+For budgeted review, the count of selected baseline misses is the maximum number of botnet flows that a perfect reviewer could recover. In scenario~12 at $K=200$, even a reviewer that repaired all 63 selected misses and preserved every true positive would raise recall from 33.40\% to 36.55\%. This is an upper bound for these selections, computed as $(668+63)/2{,}000$. The corresponding bound for scenario~11 is $(762+9)/786=98.09\%$. These are counterfactual bounds for unchanged queues. They distinguish the limitation of reaching the right flows from the limitation of classifying them correctly.
+
+The measured shortfall in scenario~12 included both. The review could only reach 63 misses, and Gemma corrected nine of them while turning 75 previously detected botnet flows into misses. A stronger reviewer could help within the same queue and still leave the majority of the original misses untouched. A selection policy that reaches more confidently misclassified flows could increase this ceiling, but its benefit would depend on whether a reviewer could label the newly selected flows correctly.
+
+The comparison with random also depends on the objective. At matched budgets, uncertainty always found more missed botnet flows and yielded more individual error corrections. In scenario~12, it also gave Gemma access to more correctly labeled Botnet flows that the reviewer could overturn. The relevant property of a good review policy is the conditional benefit of sending a flow to a particular reviewer. RF uncertainty only captures distance to the RF boundary. It cannot indicate whether the one-flow representation contains enough evidence for Gemma to classify the flow or whether the models tend to make the same errors.
+
+\subsection{Implications for Detection Workflows}
+
+The clearest immediate application of the uncertainty score in this benchmark is queue prioritization. It surfaces a higher rate of missed Botnet flows than random sampling at the matched sizes. The observed replacement behavior supports keeping the reviewer's suggestion separate from the active detection decision until its effects have been validated on representative traffic. A review queue could therefore support inspection of borderline flows while preserving the baseline prediction. Such assisted review would need a separate evaluation with a human or an escalation rule, including the time needed to resolve disagreements. Our results measure automatic binary replacement only.
+
+A network operator may assign a higher cost to newly missed botnet traffic than to false alarms, while also managing a finite analyst queue. The scenario~12 result demonstrates the consequence of these competing pressures. At $K=200$ the uncertainty policy removed 31 false alarms, but it added 66 net missed Botnet flows. Reporting both transitions makes it possible to assess the trade-off under an explicit cost model. For example, if $w_{\mathrm{FN}}$ and $w_{\mathrm{FP}}$ are nonnegative costs per error in a capture, the change in this weighted loss for that run would be
+\begin{equation}
+    \Delta L=66w_{\mathrm{FN}}-31w_{\mathrm{FP}}.
+    \label{eq:weighted-loss}
+\end{equation}
+Any setting with $w_{\mathrm{FN}}\geq w_{\mathrm{FP}}>0$ would assign higher loss to that review policy on scenario~12. The study uses unweighted errors for token efficiency because the application costs were unspecified.
+
+The measured token return is also relevant to workflow sizing. In scenario~11 uncertainty review delivered the same net correction at $K=50$ and $K=200$. In scenario~12, the larger budget had a less negative loss per token while adding more errors in total. Taken together, these observations argue for measuring detection outcomes and inference workload on the same budget curves. They provide evidence for these three experimental choices of $K$. Selecting a deployment budget would additionally require validation traffic, a target balance between recall and false alarms, and a policy for delaying or skipping review if the service is unavailable.
+
+\subsection{Threats to Validity}
+
+\subsubsection{Internal validity}
+
+The two policies shared a fixed RF, threshold, feature set, prompt, and reviewer. The final captures were selected after scenario~10 exploration. As a result, the test comparisons should be treated as exploratory rather than as confirmation of a design fixed before inspecting any relevant captures. Scenario~11 and scenario~12 differ in multiple dimensions. The split shows a contrast between two held-out contexts and cannot assign a causal effect to malware familiarity. A single seed also fixes one set of RF model scores and one observed random ordering per capture. The analytic random comparison characterizes false-negative counts in the fixed pool and does not measure repeatability of the Gemma outcomes across new random queues.
+
+\subsubsection{Construct validity}
+
+The score-based ranking is well-defined at the RF boundary and uses the same direction for both classes. Its interpretation as the likelihood of error is limited by the absence of calibration. A low score for Botnet can reliably express the RF's preference for Normal while corresponding to a wrong prediction. We did not measure whether probability recalibration would improve selection, and the observed near-boundary coverage and review outcomes do not establish calibration as their cause. Likewise, token accounting characterizes the request and response sizes associated with inference. Runtime, retry overhead, privacy requirements, and monetary costs were outside the detection comparison.
+
+\subsubsection{External validity}
+
+CTU-13 is a historical benchmark, and the binary evaluation excludes Background and ambiguous records. A deployment would likely include far more unlabeled or weakly labeled traffic and different class proportions, with consequences for alert volume and precision. Flow-level records can also be correlated within a capture. The number of flows is useful for reporting empirical rates and is not an independent sample size for making claims about different networks. The study evaluates only nine flow attributes, one RF configuration, one Gemma model, and one zero-shot prompt. Its conclusions apply to that configuration and the tested captures. Gemma's training data exposure to CTU-13 is unknown, and reproducing the offline scoring from the recorded outputs provides a stronger guarantee than expecting a later hosted call to return the same output.
+
+\subsection{Follow-Up Experiments}
+
+A broader evaluation could fix the protocol before choosing evaluation captures, hold out families across several captures, and repeat random selection over multiple seeds. Repeating the RF training itself would test sensitivity of the ranking to model randomness. Within each capture, a threshold chosen on validation data could serve as an inexpensive extra baseline to compare with review. Scenario~12's relatively high ROC AUC and low recall at 0.5 give a specific reason to evaluate this alternative under an explicit false-alarm constraint. Test-capture labels would remain reserved for scoring.
+
+To improve selection, a subsequent study could evaluate validation-fitted calibration and compare near-boundary uncertainty with a policy that also selects traffic atypical of the training distribution. The latter targets confident errors outside the current queue. Two outcomes would clarify the effect of each policy. The first is whether it raises the number of baseline misses reached per reviewed flow. The second is whether those errors can actually be corrected by a reviewer with an acceptable false-negative cost.
+
+To improve review, experiments could compare models, add carefully controlled domain instructions or labeled demonstrations sourced from training captures, and evaluate aggregated host context alongside the existing single-flow representation. They could also allow the reviewer to abstain or require corroborating evidence before a baseline Botnet label is changed to Normal. Each change would need to be tested alongside the fixed zero-shot comparator and reported with the additional tokens or other resources it consumes. A learned deferral rule could use validation examples of reviewer mistakes and explicitly account for asymmetry between new false negatives and false positives \cite{mozannar2020}.
+
+\balance
+\subsection{Reproducibility}
+
+The accompanying repository contains the data-loader and RF training code, the exact inference prompt, the scored test flows, the random and uncertainty queues for each budget, and the completed reviews \cite{artifact}. It includes a script to join the stored decisions and reconstruct the full-capture confusion matrices, transitions, and token metrics. The comparison figures in this report are generated from these artifacts and the stored RF scores. Reproducing the reported evaluation requires no new inference calls. Retraining the RF requires downloading the public Parquet dataset. The stored outputs are the basis for the measurements in this report.

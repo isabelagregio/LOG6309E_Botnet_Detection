@@ -1,0 +1,25 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Network defenders use flow summaries to identify traffic associated with compromised hosts. A supervised detector can score incoming flows with relatively little computation, but its errors can change when deployed on a different capture. A model can assign benign labels to attack traffic that was underrepresented in training, or issue new false alarms when normal traffic changes. Studies of intrusion detection have documented the difficulty of transferring learned behavior between environments and benchmarks \cite{sommer2010,dhooge2020}. An evaluation of a review mechanism therefore needs to examine performance after the traffic changes, including performance on the attacks the base detector originally missed.
+
+A large language model (LLM) provides a second classification mechanism. Reviewing every flow with it would require a request per flow under our single-flow design. A selective policy offers a smaller workload by reviewing only a fixed number of flows. One accessible policy is to review flows where the base model has similar scores for Normal and Botnet. It operates on the same outputs already used for prediction and requires no test labels. Its value depends on two empirical conditions. The queue must reach some of the baseline mistakes, and the second classifier must make better decisions on the flows in that queue. A queue can meet the first condition and still reduce detection quality if the reviewer reverses correct decisions.
+
+We test these conditions in an offline, flow-level study of CTU-13 \cite{garcia2014}. The baseline is a Random Forest (RF) \cite{breiman2001} trained on seven captures. We hold out two entire captures for testing. One contains a malware family represented among the training captures and the other contains a family absent from training. We score both captures with the same baseline and compare random review with review of the flows nearest the RF decision threshold. Google Gemma 4~31B serves as the zero-shot reviewer \cite{gemma2026}. We evaluate every final prediction against the corresponding dataset label.
+
+\subsection{Research Questions}
+
+\noindent\textbf{RQ1.} At the same review budget, does uncertainty-based selection reach more of the Random Forest's missed botnet flows than random selection?
+
+\smallskip
+\noindent\textbf{RQ2.} Does replacing the selected Random Forest predictions with zero-shot Gemma predictions improve full-capture detection and yield positive net corrections per 1,000 LLM tokens?
+
+RQ1 isolates the selection step. We measure both the number and the proportion of baseline false negatives in each review queue. RQ2 tests the combined system. We compare it with keeping the baseline predictions and with reviewing a randomly selected queue at the same value of $K$. Performance is measured on the complete labeled test capture. We also account for the input and output tokens associated with each policy and budget.
+
+\subsection{Contributions}
+
+\begin{itemize}
+\item A capture-level evaluation protocol that fixes the baseline, the review prompt, and the number of reviewed flows while varying the selection policy.
+\item An error analysis that traces baseline misses from selection to correction and counts new false negatives and false positives created by review.
+\item An empirical comparison of detection and token use across all three budgets for both test captures, together with predictions and completed reviews that support offline reproduction.
+\end{itemize}

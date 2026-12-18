@@ -1,0 +1,34 @@
+\section{Data and Experimental Split}
+\label{sec:data}
+
+\subsection{Capture and Label Definitions}
+
+CTU-13 contains 13 labeled traffic captures recorded at the Czech Technical University in 2011. The captures mix botnet traffic with normal and background activity \cite{garcia2014,ctu13}. We used the bidirectional flow records from the public Parquet distribution \cite{ctu13parquet}. A flow is the unit of prediction and review. Host-level or campaign-level detection would require different aggregation and validation.
+
+The binary label is derived from the original flow label. We map explicit \texttt{From-Botnet} records to Botnet ($y=1$) and \texttt{From-Normal} records to Normal ($y=0$). The loader excludes Background, missing labels, labels outside these two groups, and labels matching both groups. This yields a benchmark with an explicit ground truth for each included flow. It also removes much of the original traffic volume and can change class proportions. Table~\ref{tab:split} identifies the training, validation, and test captures. The test denominator throughout the paper is the number of retained, explicitly labeled flows.
+
+\begin{table}[t]
+\centering
+\caption{CTU-13 capture assignments. Both test scenarios are held out in their entirety.}
+\label{tab:split}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Role & Scenario IDs \\
+\midrule
+Training & 1, 2, 4, 5, 6, 7, 8 \\
+Validation & 3, 9 \\
+Test & 11 (Rbot) and 12 (NsisAy) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Flow Representation}
+
+Both classifiers receive the same nine underlying recorded attributes. Six are numeric (duration, source and destination type of service, packet count, total byte count, and source byte count) and three are categorical (protocol, direction, and flow state). The RF preprocesses them as described in Section~\ref{sec:method}. The LLM receives the attributes as JSON fields. Address fields, absolute timestamps, and packet payload bytes are omitted. This reduces direct reliance on capture-specific identifiers and keeps the LLM request small. The nine attributes can still reflect the conditions in which a flow was captured. Furthermore, two flows with the same feature record are indistinguishable to either classifier under this representation.
+
+\subsection{Capture-Level Separation}
+
+The RF and its preprocessing are fit on scenarios 1, 2, 4, 5, 6, 7, and 8. Scenarios 3 and 9 are reserved for validation and exploratory checks. The two final tests use scenarios 11 and 12 with the resulting fixed model. Scenario~11 contains Rbot, which also appears in training scenario~4. Scenario~12 contains NsisAy, a family absent from the training captures. Both final captures are held out from RF training. We use \emph{represented family} and \emph{unrepresented family} relative to that training split.
+
+The final captures were chosen after exploratory work on scenario~10, which is excluded from the results. The choice yields a useful contrast for diagnosing this system, with the trade-off that it is an exploratory capture comparison. Traffic composition, host behavior, and the underlying malware also vary between these two captures. The split separates training and testing flows, but provides no independent replication of the family factor.

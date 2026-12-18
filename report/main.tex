@@ -1,0 +1,37 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{balance}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\title{Selective LLM Review for Botnet Detection under Scenario Shift}
+\author{
+  \IEEEauthorblockN{Federico Capitani and Isabela Gregio}
+  \IEEEauthorblockA{Polytechnique Montr\'eal\\Montr\'eal, Canada}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A flow-based botnet detector can leave many attacks undetected on a new traffic capture. Selective review with a large language model (LLM) could address some of these misses while limiting inference to a small fraction of flows. We trained a Random Forest on seven CTU-13 captures and evaluated two held-out captures with matched review budgets of 50, 100, and 200 flows. We compared uniform random selection with a policy that prioritized class scores closest to 0.5, then used a fixed zero-shot Gemma prompt to reclassify the selected flows. Uncertainty selection reached more baseline false negatives than random selection at all three budgets in both captures. At 200 reviews, it selected 9 of 24 misses in scenario~11 and 63 of 1,332 in scenario~12. The benefits of selection and reclassification diverged. In scenario~11, 50 uncertainty-selected reviews removed seven net errors for 7,578 tokens. In scenario~12, all review policies and budgets reduced F1. At 200 uncertainty-selected reviews, Gemma corrected 40 errors and introduced 75, lowering botnet recall from 33.40\% to 30.10\%. The results show that uncertainty can enrich a review queue for missed botnet flows while leaving much of the error population outside the queue. Automatic replacement adds value only when the reviewer can correct the selected errors without discarding too many correct baseline predictions.
+\end{abstract}
+
+\begin{IEEEkeywords}
+botnet detection, selective review, predictive uncertainty, large language models, CTU-13
+\end{IEEEkeywords}
+
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/data}
+\input{sections/method}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
